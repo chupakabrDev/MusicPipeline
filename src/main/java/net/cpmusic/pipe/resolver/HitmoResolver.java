@@ -1,6 +1,7 @@
 package net.cpmusic.pipe.resolver;
 
 import lombok.RequiredArgsConstructor;
+import net.cpmusic.pipe.configuration.HitmoConfig;
 import net.cpmusic.pipe.entity.DownloadLinkData;
 import net.cpmusic.pipe.entity.Source;
 import net.cpmusic.pipe.entity.SourceType;
@@ -21,15 +22,10 @@ import java.util.stream.Collectors;
 @Component
 @RequiredArgsConstructor
 public class HitmoResolver implements IResolver {
-    public static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-    public static final Map<String, String> HEADERS = Map.of(
-            "Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7"
-    );
-
-    private static final int PAGE_SIZE = 48;
-    private static final String DOWNLOAD_LINK_SELECTOR = "a.track__download-btn";
 
     private final DownloadLinkDataRepository downloadLinkDataRepository;
+
+    private final HitmoConfig cfg;
 
     @Override
     public boolean supports(SourceType type) {
@@ -70,8 +66,8 @@ public class HitmoResolver implements IResolver {
         String baseUrl = "https://%s/artist/%s".formatted(host, id);
         Set<String> links = new LinkedHashSet<>();
 
-        for (int offset = 0; ; offset += PAGE_SIZE) {
-            if (!links.addAll(fetchLinks(pageUrl(baseUrl, offset), DOWNLOAD_LINK_SELECTOR)))
+        for (int offset = 0; ; offset += cfg.getPageSize()) {
+            if (!links.addAll(fetchLinks(pageUrl(baseUrl, offset), cfg.getDownloadLinkSelector())))
                 break;
         }
 
@@ -79,13 +75,13 @@ public class HitmoResolver implements IResolver {
     }
 
     private Collection<String> fetchAlbumLinks(String host, String id) {
-        return fetchLinks("https://%s/album/%s".formatted(host, id), DOWNLOAD_LINK_SELECTOR);
+        return fetchLinks("https://%s/album/%s".formatted(host, id), cfg.getDownloadLinkSelector());
     }
 
     private Collection<String> fetchSongLink(String host, String id) {
         var links = fetchLinks(
                 "https://%s/song/%s".formatted(host, id),
-                "div.content-inner " + DOWNLOAD_LINK_SELECTOR);
+                "div.content-inner " + cfg.getDownloadLinkSelector());
 
         return Set.of(links.iterator().next());
     }
@@ -108,8 +104,8 @@ public class HitmoResolver implements IResolver {
     private Document connect(String url) {
         try {
             return Jsoup.connect(url)
-                    .userAgent(USER_AGENT)
-                    .headers(HEADERS)
+                    .userAgent(cfg.getUserAgent())
+                    .headers(cfg.getHeaders())
                     .get();
         } catch (IOException e) {
             throw new PipeException("failed to execute a get request at " + url, e);

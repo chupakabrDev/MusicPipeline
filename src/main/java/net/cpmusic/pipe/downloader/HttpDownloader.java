@@ -3,6 +3,7 @@ package net.cpmusic.pipe.downloader;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
+import net.cpmusic.pipe.configuration.DownloadConfig;
 import net.cpmusic.pipe.entity.DownloadLinkData;
 import net.cpmusic.pipe.entity.DownloadedItem;
 import net.cpmusic.pipe.excpetion.PipeException;
@@ -19,7 +20,6 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,15 +28,12 @@ import java.util.concurrent.Executors;
 @RequiredArgsConstructor
 public class HttpDownloader implements IDownloader {
 
-    private static final Path DOWNLOAD_DIR = Path.of("download");
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-    private static final Duration REQUEST_TIMEOUT = Duration.ofMinutes(2);
-
+    private final DownloadConfig cfg;
     private final NetworkDispatcher dispatcher;
     private final DownloadedItemRepository itemRepository;
 
     private final HttpClient client = HttpClient.newBuilder()
-            .connectTimeout(CONNECT_TIMEOUT)
+            .connectTimeout(cfg.getConnectTimeout())
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
@@ -52,7 +49,7 @@ public class HttpDownloader implements IDownloader {
     private CompletableFuture<DownloadedItem> fetch(DownloadLinkData item) {
         try {
             HttpRequest request = buildRequest(item);
-            Path tmp = Files.createTempFile(DOWNLOAD_DIR, "tmp-", ".part");
+            Path tmp = Files.createTempFile(Path.of(cfg.getDownloadDir()), "tmp-", ".part");
 
             return client.sendAsync(request, HttpResponse.BodyHandlers.ofFile(tmp))
                     .thenApplyAsync(response -> {
@@ -65,15 +62,15 @@ public class HttpDownloader implements IDownloader {
         }
     }
 
-    private static HttpRequest buildRequest(DownloadLinkData item) {
+    private HttpRequest buildRequest(DownloadLinkData item) {
         return HttpRequest.newBuilder()
                 .uri(URI.create(item.getDownloadLink()))
-                .timeout(REQUEST_TIMEOUT)
+                .timeout(cfg.getRequestTimeout())
                 .GET()
                 .build();
     }
 
-    private static void requireSuccess(HttpResponse<?> response, DownloadLinkData item) {
+    private void requireSuccess(HttpResponse<?> response, DownloadLinkData item) {
         var status = response.statusCode();
         if (status < 200 || status >= 300) {
             throw new PipeException(
@@ -87,7 +84,7 @@ public class HttpDownloader implements IDownloader {
                 .build()
         );
         try {
-            var target = DOWNLOAD_DIR.resolve(String.valueOf(saved.getId()));
+            var target = Path.of(cfg.getDownloadDir()).resolve(String.valueOf(saved.getId()));
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
             return saved;
         } catch (IOException e) {
@@ -107,7 +104,7 @@ public class HttpDownloader implements IDownloader {
 
     @PostConstruct
     void createDir() throws IOException {
-        Files.createDirectories(DOWNLOAD_DIR);
+        Files.createDirectories(Path.of(cfg.getDownloadDir()));
     }
 
     @PreDestroy

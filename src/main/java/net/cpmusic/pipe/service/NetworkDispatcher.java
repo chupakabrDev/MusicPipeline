@@ -1,7 +1,7 @@
 package net.cpmusic.pipe.service;
 
-
 import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayDeque;
@@ -16,9 +16,16 @@ import java.util.function.Supplier;
 
 @Component
 public class NetworkDispatcher {
-    private final Semaphore globalSlots = new Semaphore(20);
-    private final Map<String, Queue<Runnable>> pipelineQueues = new LinkedHashMap<>();
-    private final ExecutorService downloadExecutor = Executors.newFixedThreadPool(10);
+
+    private final Semaphore globalSlots;
+    private final Map<String, Queue<Runnable>> pipelineQueues;
+    private final ExecutorService downloadExecutor;
+
+    public NetworkDispatcher(@Value("${download-slots}") Integer slots) {
+        this.globalSlots = new Semaphore(slots);
+        this.pipelineQueues = new LinkedHashMap<>();
+        this.downloadExecutor = Executors.newFixedThreadPool(slots);
+    }
 
     public <T> CompletableFuture<T> submitDownload(String groupId, Supplier<CompletableFuture<T>> task) {
         CompletableFuture<T> resultFuture = new CompletableFuture<>();
