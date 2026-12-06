@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 @Component
 @RequiredArgsConstructor
 public class Recognizer implements IRecognizer {
-    private static final Pattern HITMO = Pattern.compile("^https://(?:[a-zA-Z0-9-]+\\.)+hitmo[a-zA-Z0-9-]*\\.[a-z]{2,}/");
+    private static final Pattern HITMO = Pattern.compile("^https://(?:[a-zA-Z0-9-]+\\.)+hitmo[a-zA-Z0-9-]*\\.[a-z]{2,}/.*");
     private static final Pattern YOUTUBE = Pattern.compile("^https://youtube.com/\\..*");
 
     private final SourceRepository sourceRepository;

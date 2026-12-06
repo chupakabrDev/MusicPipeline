@@ -20,7 +20,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -91,10 +90,6 @@ public class HttpDownloader implements IDownloader {
             itemRepository.delete(saved); // не оставляем запись без файла
             return PipeResult.fail(new PipelineError.DownloadIOError(e.getMessage()));
         }
-    }
-
-    private static Throwable unwrap(Throwable ex) {
-        return (ex instanceof CompletionException && ex.getCause() != null) ? ex.getCause() : ex;
     }
 
     private static void deleteQuietly(Path path) {
