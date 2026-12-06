@@ -2,8 +2,7 @@ package net.cpmusic.pipe.resolver;
 
 import lombok.RequiredArgsConstructor;
 import net.cpmusic.pipe.entity.SourceType;
-import net.cpmusic.pipe.util.PipeResult;
-import net.cpmusic.pipe.util.PipelineError;
+import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -13,11 +12,11 @@ import java.util.List;
 public class ResolverManager {
     private final List<IResolver> resolvers;
 
-    public PipeResult<IResolver> getResolver(SourceType type) {
+    @NonNull
+    public IResolver getResolver(@NonNull SourceType type) {
         return resolvers.stream()
                 .filter(r -> r.supports(type))
                 .findFirst()
-                .map(PipeResult::success)
-                .orElse(PipeResult.fail(new PipelineError.ResolverNotFoundError(type)));
+                .orElseThrow(() -> new IllegalStateException("couldn't find a resolver for " + type.name()));
     }
 }

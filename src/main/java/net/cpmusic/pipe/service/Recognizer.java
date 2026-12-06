@@ -3,9 +3,8 @@ package net.cpmusic.pipe.service;
 import lombok.RequiredArgsConstructor;
 import net.cpmusic.pipe.entity.Source;
 import net.cpmusic.pipe.entity.SourceType;
+import net.cpmusic.pipe.excpetion.PipeException;
 import net.cpmusic.pipe.repository.SourceRepository;
-import net.cpmusic.pipe.util.PipeResult;
-import net.cpmusic.pipe.util.PipelineError;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +20,7 @@ public class Recognizer implements IRecognizer {
     private final SourceRepository sourceRepository;
 
     @Override
-    public @NonNull CompletableFuture<PipeResult<Source>> recognize(@NonNull final String url) {
+    public @NonNull CompletableFuture<Source> recognize(@NonNull final String url) {
         return CompletableFuture.supplyAsync(() -> {
             SourceType type;
 
@@ -29,14 +28,14 @@ public class Recognizer implements IRecognizer {
                 type = SourceType.HITMO;
             else if (YOUTUBE.matcher(url).matches())
                 type = SourceType.YOUTUBE;
-            else return PipeResult.fail(new PipelineError.InvalidSourceUrlError(url));
+            else throw new PipeException("failed to recognize url: " + url);
 
             var source = Source.builder()
                     .type(type)
                     .url(url)
                     .build();
 
-            return PipeResult.success(sourceRepository.save(source));
+            return sourceRepository.save(source);
         });
 
     }
