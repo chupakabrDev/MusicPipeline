@@ -45,7 +45,7 @@ public class HttpDownloader implements IDownloader {
     @Override
     @NonNull
     public CompletableFuture<@NonNull DownloadedItem> download(@NonNull DownloadLinkData item) {
-        String groupId = item.getSource().getType().name();
+        String groupId = item.getSource().getType().name(); // resolver создает DownloadLinkData поэтому lazy initialization нет
         return dispatcher.submitDownload(groupId, () -> fetch(item));
     }
 
@@ -82,7 +82,10 @@ public class HttpDownloader implements IDownloader {
     }
 
     private DownloadedItem persist(Path tmp, DownloadLinkData item) {
-        var saved = itemRepository.save(new DownloadedItem());
+        var saved = itemRepository.save(DownloadedItem.builder()
+                .sourceType(item.getSource().getType())
+                .build()
+        );
         try {
             var target = DOWNLOAD_DIR.resolve(String.valueOf(saved.getId()));
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
