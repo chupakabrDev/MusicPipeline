@@ -19,6 +19,7 @@ public class Source {
     @Column(name = "id", nullable = false)
     private Integer id;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false)
     private SourceType type;
 

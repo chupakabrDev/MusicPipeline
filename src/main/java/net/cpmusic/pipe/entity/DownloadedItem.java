@@ -17,6 +17,10 @@ public class DownloadedItem {
     @Column(name = "id", nullable = false)
     private Long id;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_type", nullable = false)
+    private SourceType sourceType;
+
     @Override
     public final boolean equals(Object o) {
         if (this == o) {
