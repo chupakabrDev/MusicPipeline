@@ -25,19 +25,26 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 @Component
-@RequiredArgsConstructor
 public class HttpDownloader implements IDownloader {
 
     private final DownloadConfig cfg;
     private final NetworkDispatcher dispatcher;
     private final DownloadedItemRepository itemRepository;
-
-    private final HttpClient client = HttpClient.newBuilder()
-            .connectTimeout(cfg.getConnectTimeout())
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
+    private final HttpClient client;
 
     private final ExecutorService persistExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    public HttpDownloader(DownloadConfig cfg,
+                          NetworkDispatcher dispatcher,
+                          DownloadedItemRepository itemRepository) {
+        this.cfg = cfg;
+        this.dispatcher = dispatcher;
+        this.itemRepository = itemRepository;
+        this.client = HttpClient.newBuilder()
+                .connectTimeout(cfg.getConnectTimeout())
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+    }
 
     @Override
     @NonNull
