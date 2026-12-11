@@ -3,6 +3,7 @@ FROM maven:3.9-amazoncorretto-25 AS build
 WORKDIR /build
 COPY pom.xml .
 COPY src ./src
+RUN mvn -B clean package -DskipTests
 
 # Stage: extract Spring Boot application layers
 FROM amazoncorretto:25-alpine AS layers
