@@ -12,16 +12,19 @@ import java.util.Objects;
 @Getter
 @Setter
 @Entity
-@Table(name = "downloaded_item")
+@Table(name = "downloaded_item", indexes = @Index(
+        name = "idx_downloaded_item_link_data_id",
+        columnList = "download_link_data_id")
+)
 public class DownloadedItem {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "source_type", nullable = false)
-    private SourceType sourceType;
+    @JoinColumn(name = "download_link_data_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    private DownloadLinkData downloadLinkData;
 
     @Override
     public final boolean equals(Object o) {

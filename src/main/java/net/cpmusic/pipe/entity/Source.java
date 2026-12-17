@@ -10,14 +10,16 @@ import java.util.Objects;
 @Getter
 @Setter
 @Entity
-@Table(name = "source")
 @NoArgsConstructor
 @AllArgsConstructor
+@Table(name = "source", uniqueConstraints =
+    @UniqueConstraint(columnNames = {"workspace_id", "url"})
+)
 public class Source {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
-    private Integer id;
+    private Long id;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false)
@@ -25,6 +27,10 @@ public class Source {
 
     @Column(name = "url", nullable = false)
     private String url;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "workspace_id", nullable = false)
+    private Workspace workspace;
 
     @Override
     public final boolean equals(Object o) {

@@ -1,14 +1,16 @@
 package net.cpmusic.pipe.downloader;
 
-import net.cpmusic.pipe.entity.DownloadLinkData;
-import net.cpmusic.pipe.entity.DownloadedItem;
+import net.cpmusic.pipe.pipeline.MusicPipe;
+import net.cpmusic.pipe.resolver.IResolver;
 import org.jspecify.annotations.NonNull;
 
 import java.util.concurrent.CompletableFuture;
 
-public interface IDownloader {
+public interface IDownloader extends MusicPipe {
 
     @NonNull
-    CompletableFuture<@NonNull DownloadedItem> download(@NonNull DownloadLinkData linkData);
+    CompletableFuture<@NonNull Downloaded> download(IResolver.@NonNull Resolved resolved);
+
+    record Downloaded(IResolver.Resolved prev, Long downloadedId) {}
 
 }

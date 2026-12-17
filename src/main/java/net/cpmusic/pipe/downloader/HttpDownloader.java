@@ -2,24 +2,27 @@ package net.cpmusic.pipe.downloader;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
-import lombok.RequiredArgsConstructor;
 import net.cpmusic.pipe.configuration.DownloadConfig;
-import net.cpmusic.pipe.entity.DownloadLinkData;
 import net.cpmusic.pipe.entity.DownloadedItem;
+import net.cpmusic.pipe.entity.SourceType;
 import net.cpmusic.pipe.excpetion.PipeException;
+import net.cpmusic.pipe.pipeline.NetworkDispatcher;
+import net.cpmusic.pipe.repository.DownloadLinkDataRepository;
 import net.cpmusic.pipe.repository.DownloadedItemRepository;
-import net.cpmusic.pipe.service.NetworkDispatcher;
+import net.cpmusic.pipe.resolver.IResolver;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,16 +30,21 @@ import java.util.concurrent.Executors;
 @Component
 public class HttpDownloader implements IDownloader {
 
+    private final HttpClient client;
     private final DownloadConfig cfg;
     private final NetworkDispatcher dispatcher;
+    private final TransactionTemplate transactionTemplate;
+
     private final DownloadedItemRepository itemRepository;
-    private final HttpClient client;
+    private final DownloadLinkDataRepository downloadLinkDataRepository;
 
     private final ExecutorService persistExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     public HttpDownloader(DownloadConfig cfg,
                           NetworkDispatcher dispatcher,
-                          DownloadedItemRepository itemRepository) {
+                          DownloadedItemRepository itemRepository,
+                          TransactionTemplate transactionTemplate,
+                          DownloadLinkDataRepository downloadLinkDataRepository) {
         this.cfg = cfg;
         this.dispatcher = dispatcher;
         this.itemRepository = itemRepository;
@@ -44,24 +52,38 @@ public class HttpDownloader implements IDownloader {
                 .connectTimeout(cfg.getConnectTimeout())
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
+        this.transactionTemplate = transactionTemplate;
+        this.downloadLinkDataRepository = downloadLinkDataRepository;
     }
 
     @Override
     @NonNull
-    public CompletableFuture<@NonNull DownloadedItem> download(@NonNull DownloadLinkData item) {
-        String groupId = item.getSource().getType().name(); // resolver создает DownloadLinkData поэтому lazy initialization нет
-        return dispatcher.submitDownload(groupId, () -> fetch(item));
+    public CompletableFuture<@NonNull Downloaded> download(IResolver.@NonNull Resolved resolved) {
+        if (!downloadLinkDataRepository.existsById(resolved.linkId()))
+            return CompletableFuture.failedFuture(new CancellationException());
+
+        var groupId = resolved.prev().type().name();
+        return dispatcher.submitDownload(groupId, () -> fetch(resolved));
     }
 
-    private CompletableFuture<DownloadedItem> fetch(DownloadLinkData item) {
+    @Override
+    public boolean supports(SourceType type) {
+        return type == SourceType.HITMO;
+    }
+
+    private CompletableFuture<Downloaded> fetch(IResolver.Resolved resolved) {
         try {
-            HttpRequest request = buildRequest(item);
-            Path tmp = Files.createTempFile(Path.of(cfg.getDownloadDir()), "tmp-", ".part");
+            var dir = Path.of(cfg.getDownloadDir())
+                    .resolve(resolved.prev().ownerId().toString());
+            Files.createDirectories(dir);
+
+            var tmp = Files.createTempFile(dir, "tmp-", ".part");
+            var request = buildRequest(resolved.link());
 
             return client.sendAsync(request, HttpResponse.BodyHandlers.ofFile(tmp))
                     .thenApplyAsync(response -> {
-                        requireSuccess(response, item);
-                        return persist(tmp, item);
+                        requireSuccess(response, resolved);
+                        return persist(tmp, resolved);
                     }, persistExecutor)
                     .whenComplete((_, _) -> deleteQuietly(tmp));
         } catch (IOException | RuntimeException e) {
@@ -69,37 +91,50 @@ public class HttpDownloader implements IDownloader {
         }
     }
 
-    private HttpRequest buildRequest(DownloadLinkData item) {
+    private HttpRequest buildRequest(String link) {
         return HttpRequest.newBuilder()
-                .uri(URI.create(item.getDownloadLink()))
+                .uri(URI.create(link))
                 .timeout(cfg.getRequestTimeout())
                 .GET()
                 .build();
     }
 
-    private void requireSuccess(HttpResponse<?> response, DownloadLinkData item) {
+    private void requireSuccess(HttpResponse<?> response, IResolver.Resolved resolved) {
         var status = response.statusCode();
         if (status < 200 || status >= 300) {
             throw new PipeException(
-                    "HTTP " + status + " for download url " + item.getDownloadLink());
+                    "HTTP " + status + " for download url " + resolved.link());
         }
     }
 
-    private DownloadedItem persist(Path tmp, DownloadLinkData item) {
-        var saved = itemRepository.save(DownloadedItem.builder()
-                .sourceType(item.getSource().getType())
-                .build()
-        );
+    private Downloaded persist(Path tmp, IResolver.Resolved resolved) {
+        var item = createItem(resolved.linkId());
+        moveFile(tmp, item);
+
+        return new Downloaded(resolved, item.getId());
+    }
+
+    private DownloadedItem createItem(Long linkId) {
+        return transactionTemplate.execute(_ -> {
+            var link = downloadLinkDataRepository.findForShareById(linkId)
+                    .orElseThrow(() -> new CancellationException("link deleted"));
+
+            return itemRepository.save(DownloadedItem.builder()
+                    .downloadLinkData(link)
+                    .build());
+        });
+    }
+
+    private void moveFile(Path tmp, DownloadedItem item) {
+        var target = tmp.resolveSibling(String.valueOf(item.getId()));
         try {
-            var target = Path.of(cfg.getDownloadDir()).resolve(String.valueOf(saved.getId()));
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-            return saved;
+            Files.move(tmp, target);
         } catch (IOException e) {
-            itemRepository.delete(saved);
-            throw new PipeException(
-                    "IO exception on http download for " + item.getDownloadLink(), e);
+            itemRepository.deleteById(item.getId());
+            throw new UncheckedIOException(e);
         }
     }
+
 
     private static void deleteQuietly(Path path) {
         try {

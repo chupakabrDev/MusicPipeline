@@ -5,10 +5,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.validator.constraints.time.DurationMin;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
+import java.time.Duration;
 import java.util.Map;
 
 @Getter
@@ -29,5 +31,13 @@ public class HitmoConfig {
     private String downloadLinkSelector;
 
     private Map<String, String> headers;
+
+    @NotNull
+    @Positive
+    private Integer maxRequests;
+
+    @NotNull
+    @DurationMin(millis = 100)
+    private Duration period;
 
 }

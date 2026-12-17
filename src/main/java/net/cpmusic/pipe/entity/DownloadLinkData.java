@@ -10,20 +10,14 @@ import java.util.Objects;
 @Getter
 @Setter
 @Entity
-@Table(
-        name = "download_link_data",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_source_id_link",
-                columnNames = {"source_id", "link"}
-        )
-)
+@Table(name = "download_link_data")
 @NoArgsConstructor
 @AllArgsConstructor
 public class DownloadLinkData {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
-    private Integer id;
+    private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "source_id", nullable = false)

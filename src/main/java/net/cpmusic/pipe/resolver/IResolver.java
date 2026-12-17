@@ -1,16 +1,16 @@
 package net.cpmusic.pipe.resolver;
 
-import net.cpmusic.pipe.entity.DownloadLinkData;
-import net.cpmusic.pipe.entity.Source;
-import net.cpmusic.pipe.entity.SourceType;
+import net.cpmusic.pipe.pipeline.IRecognizer;
+import net.cpmusic.pipe.pipeline.MusicPipe;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Collection;
 import java.util.concurrent.CompletableFuture;
 
-public interface IResolver {
-    boolean supports(SourceType type);
+public interface IResolver extends MusicPipe {
 
-    CompletableFuture<Collection<? extends DownloadLinkData>> resolve(@NonNull Source source);
+    CompletableFuture<Collection<? extends Resolved>> resolve(IRecognizer.@NonNull Recognized recognized);
+
+    record Resolved(IRecognizer.Recognized prev, Long linkId, String link) {}
 
 }

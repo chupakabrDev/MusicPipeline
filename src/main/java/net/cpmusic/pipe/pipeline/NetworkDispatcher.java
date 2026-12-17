@@ -1,4 +1,4 @@
-package net.cpmusic.pipe.service;
+package net.cpmusic.pipe.pipeline;
 
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,7 +24,7 @@ public class NetworkDispatcher {
     public NetworkDispatcher(@Value("${download-slots}") Integer slots) {
         this.globalSlots = new Semaphore(slots);
         this.pipelineQueues = new LinkedHashMap<>();
-        this.downloadExecutor = Executors.newFixedThreadPool(slots);
+        this.downloadExecutor = Executors.newVirtualThreadPerTaskExecutor();
     }
 
     public <T> CompletableFuture<T> submitDownload(String groupId, Supplier<CompletableFuture<T>> task) {

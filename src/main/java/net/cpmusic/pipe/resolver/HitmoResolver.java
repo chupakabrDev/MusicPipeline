@@ -3,29 +3,42 @@ package net.cpmusic.pipe.resolver;
 import lombok.RequiredArgsConstructor;
 import net.cpmusic.pipe.configuration.HitmoConfig;
 import net.cpmusic.pipe.entity.DownloadLinkData;
-import net.cpmusic.pipe.entity.Source;
 import net.cpmusic.pipe.entity.SourceType;
 import net.cpmusic.pipe.excpetion.PipeException;
+import net.cpmusic.pipe.pipeline.IRecognizer;
 import net.cpmusic.pipe.repository.DownloadLinkDataRepository;
+import net.cpmusic.pipe.repository.SourceRepository;
+import net.cpmusic.pipe.repository.WorkspaceLinkCheckRepository;
+import org.jsoup.HttpStatusException;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.URISyntaxException;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class HitmoResolver implements IResolver {
 
-    private final DownloadLinkDataRepository downloadLinkDataRepository;
-
     private final HitmoConfig cfg;
+    private final HitmoLimiter limiter;
+    private final TransactionTemplate transactionTemplate;
+
+    private final SourceRepository sourceRepository;
+    private final DownloadLinkDataRepository downloadLinkDataRepository;
+    private final WorkspaceLinkCheckRepository workspaceLinkCheckRepository;
+
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     @Override
     public boolean supports(SourceType type) {
@@ -33,33 +46,35 @@ public class HitmoResolver implements IResolver {
     }
 
     @Override
-    public CompletableFuture<Collection<? extends DownloadLinkData>> resolve(@NonNull Source source) {
-        return CompletableFuture.supplyAsync(() -> fetchLinks(source));
+    public CompletableFuture<Collection<? extends Resolved>> resolve(IRecognizer.@NonNull Recognized recognized) {
+        return CompletableFuture.supplyAsync(() -> fetchLinks(recognized), executor);
     }
 
-    public Collection<? extends DownloadLinkData> fetchLinks(Source source) {
-        var url = source.getUrl();
-        var opt = getDataFromUrl(url);
-        if (opt.isEmpty())
-            throw new PipeException("invalid hitmo url");
+    private Collection<? extends Resolved> fetchLinks(IRecognizer.Recognized recognized) {
+        var urlData = getDataFromUri(recognized.uri());
 
-        var urlData = opt.get();
-        Collection<String> result;
-        switch (urlData.type()) {
-            case ARTIST -> result = fetchArtistLinks(urlData.host(), urlData.id());
-            case ALBUM -> result = fetchAlbumLinks(urlData.host(), urlData.id());
-            case SONG -> result = fetchSongLink(urlData.host(), urlData.id());
-            default -> throw new IllegalStateException("there was no fetcher for " + urlData.type().name());
-        }
+        Collection<String> links = switch (urlData.type()) {
+            case ARTIST -> fetchArtistLinks(urlData.host(), urlData.id());
+            case ALBUM  -> fetchAlbumLinks(urlData.host(), urlData.id());
+            case SONG   -> fetchSongLink(urlData.host(), urlData.id());
+        };
 
-        return result.stream()
-                .map(link -> DownloadLinkData.builder()
-                        .source(source)
-                        .downloadLink(link)
-                        .build()
-                )
-                .map(downloadLinkDataRepository::save)
-                .collect(Collectors.toSet());
+        return transactionTemplate.execute(_ -> {
+            var source = sourceRepository.getReferenceById(recognized.sourceId());
+            var workspaceId = source.getWorkspace().getId();
+
+            return links.stream()
+                    .filter(link -> workspaceLinkCheckRepository.claim(workspaceId, link) == 1)
+                    .map(link -> {
+                        var data = downloadLinkDataRepository.save(DownloadLinkData.builder()
+                                .source(source)
+                                .downloadLink(link)
+                                .build());
+                        workspaceLinkCheckRepository.attach(workspaceId, link, data);
+                        return new Resolved(recognized, data.getId(), data.getDownloadLink());
+                    })
+                    .collect(Collectors.toSet());
+        });
     }
 
     private Collection<String> fetchArtistLinks(String host, String id) {
@@ -102,43 +117,32 @@ public class HitmoResolver implements IResolver {
     }
 
     private Document connect(String url) {
-        try {
-            return Jsoup.connect(url)
-                    .userAgent(cfg.getUserAgent())
-                    .headers(cfg.getHeaders())
-                    .get();
-        } catch (IOException e) {
-            throw new PipeException("failed to execute a get request at " + url, e);
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return limiter.resolveCall(() -> Jsoup.connect(url)
+                        .userAgent(cfg.getUserAgent())
+                        .headers(cfg.getHeaders())
+                        .get());
+            } catch (HttpStatusException e) {
+                if (e.getStatusCode() == 429 && attempt < 3) {
+                    limiter.backoff(Duration.ofSeconds(2L << attempt));
+                    continue;
+                }
+                throw new PipeException("http " + e.getStatusCode() + " at " + url, e);
+            } catch (IOException e) {
+                throw new PipeException("failed to execute a get request at " + url, e);
+            }
         }
     }
 
-    private Optional<UrlData> getDataFromUrl(String url) {
-        return toUrlData(parseUri(url));
-    }
-
-    private URI parseUri(String url) {
-        try {
-            return new URI(url);
-        } catch (URISyntaxException _) {
+    private UrlData getDataFromUri(URI uri) {
+        var segments = uri.getPath().split("/");
+        if (segments.length != 3)
             throw new PipeException("invalid hitmo url");
-        }
-    }
-
-    private Optional<UrlData> toUrlData(URI uri) {
-        var host = uri.getHost();
-        var path = uri.getPath();
-
-        if (host == null || path == null) {
-            throw new PipeException("invalid hitmo url");
-        }
-
-        var segments = path.split("/");
-        if (segments.length != 3) {
-            throw new PipeException("invalid hitmo url");
-        }
 
         return UrlType.byName(segments[1])
-                .map(type -> new UrlData(host, type, segments[2]));
+                .map(type -> new UrlData(uri.getHost(), type, segments[2]))
+                .orElseThrow(() -> new PipeException("invalid hitmo url"));
     }
 
     private enum UrlType {
@@ -152,6 +156,59 @@ public class HitmoResolver implements IResolver {
     }
 
     private record UrlData(String host, UrlType type, String id) {
+    }
+
+    @Component
+    @RequiredArgsConstructor
+    private static class HitmoLimiter {
+        private final HitmoConfig cfg;
+
+        @FunctionalInterface
+        public interface IoSupplier<T> {
+            T get() throws IOException;
+        }
+
+        private final Semaphore resolveSlots = new Semaphore(cfg.getMaxRequests());
+        private final long intervalNanos = cfg.getPeriod().toNanos();
+        private long nextAllowed = System.nanoTime();   // под synchronized
+
+        public <T> T resolveCall(IoSupplier<T> action) throws IOException {
+            try {
+                resolveSlots.acquire();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new PipeException("Thread interrupted while waiting for resolve slot", e);
+            }
+
+            try {
+                awaitTurn();
+                return action.get();
+            } finally {
+                resolveSlots.release();
+            }
+        }
+
+        public void awaitTurn() {
+            long wait;
+            synchronized (this) {                       // только арифметика
+                long now = System.nanoTime();
+                long start = Math.max(now, nextAllowed);
+                nextAllowed = start + intervalNanos;
+                wait = start - now;
+            }
+            if (wait > 0) {
+                try {
+                    Thread.sleep(Duration.ofNanos(wait));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new PipeException("interrupted while waiting for rate limit", e);
+                }
+            }
+        }
+
+        public synchronized void backoff(Duration d) {
+            nextAllowed = Math.max(nextAllowed, System.nanoTime() + d.toNanos());
+        }
     }
 
 }
