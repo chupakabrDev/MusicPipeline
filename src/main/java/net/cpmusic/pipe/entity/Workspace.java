@@ -30,6 +30,7 @@ public class Workspace {
     @OneToMany(mappedBy = "workspace", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<Source> sources;
 
+    @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private WorkspaceStatus status = WorkspaceStatus.IDLE; // в миграции default поле
