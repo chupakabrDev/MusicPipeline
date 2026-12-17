@@ -61,16 +61,16 @@ public class HitmoResolver implements IResolver {
 
         return transactionTemplate.execute(_ -> {
             var source = sourceRepository.getReferenceById(recognized.sourceId());
-            var workspaceId = source.getWorkspace().getId();
+            var workspace = source.getWorkspace();
 
             return links.stream()
-                    .filter(link -> workspaceLinkCheckRepository.claim(workspaceId, link) == 1)
+                    .filter(link -> workspaceLinkCheckRepository.claim(workspace, link) == 1)
                     .map(link -> {
                         var data = downloadLinkDataRepository.save(DownloadLinkData.builder()
                                 .source(source)
                                 .downloadLink(link)
                                 .build());
-                        workspaceLinkCheckRepository.attach(workspaceId, link, data);
+                        workspaceLinkCheckRepository.attach(workspace, link, data);
                         return new Resolved(recognized, data.getId(), data.getDownloadLink());
                     })
                     .collect(Collectors.toSet());
