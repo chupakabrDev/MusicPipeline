@@ -159,18 +159,20 @@ public class HitmoResolver implements IResolver {
     }
 
     @Component
-    @RequiredArgsConstructor
     private static class HitmoLimiter {
-        private final HitmoConfig cfg;
-
         @FunctionalInterface
         public interface IoSupplier<T> {
             T get() throws IOException;
         }
 
-        private final Semaphore resolveSlots = new Semaphore(cfg.getMaxRequests());
-        private final long intervalNanos = cfg.getPeriod().toNanos();
+        private final Semaphore resolveSlots;
+        private final long intervalNanos;
         private long nextAllowed = System.nanoTime();   // под synchronized
+
+        public HitmoLimiter(HitmoConfig cfg) {
+            resolveSlots = new Semaphore(cfg.getMaxRequests());
+            intervalNanos = cfg.getPeriod().toNanos();
+        }
 
         public <T> T resolveCall(IoSupplier<T> action) throws IOException {
             try {
