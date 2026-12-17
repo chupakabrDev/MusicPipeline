@@ -25,7 +25,7 @@ public class Source {
     @Column(name = "type", nullable = false)
     private SourceType type;
 
-    @Column(name = "url", nullable = false)
+    @Column(name = "url", nullable = false, length = 2048)
     private String url;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

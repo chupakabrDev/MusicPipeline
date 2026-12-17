@@ -23,7 +23,7 @@ public class DownloadLinkData {
     @JoinColumn(name = "source_id", nullable = false)
     private Source source;
 
-    @Column(name = "link", nullable = false)
+    @Column(name = "link", nullable = false, length = 2048)
     private String downloadLink;
 
     @Override
