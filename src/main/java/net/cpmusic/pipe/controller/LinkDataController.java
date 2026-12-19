@@ -12,9 +12,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Objects;
-import java.util.UUID;
-
 
 @RestController
 @RequestMapping("/api/pipe/link")
@@ -29,7 +26,7 @@ public class LinkDataController {
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return new PagedModel<>(linkDataService.getPage(workspaceId, ownerId(jwt), pageable));
+        return new PagedModel<>(linkDataService.getPage(workspaceId, Util.subject(jwt), pageable));
     }
 
     @GetMapping("/{id}")
@@ -37,7 +34,7 @@ public class LinkDataController {
             @PathVariable("id") Long id,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return linkDataService.getOne(id, ownerId(jwt));
+        return linkDataService.getOne( id, Util.subject((jwt)) );
     }
 
     @DeleteMapping("/{id}")
@@ -45,10 +42,7 @@ public class LinkDataController {
             @PathVariable("id") Long id,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return linkDataService.delete(id, ownerId(jwt));
+        return linkDataService.delete( id, Util.subject((jwt)) );
     }
 
-    private static UUID ownerId(Jwt jwt) {
-        return UUID.fromString(Objects.requireNonNull(jwt.getSubject()));
-    }
 }

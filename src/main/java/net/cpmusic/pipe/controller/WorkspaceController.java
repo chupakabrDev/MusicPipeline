@@ -13,8 +13,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Objects;
-
 @RestController
 @RequestMapping("/api/pipe/workspace")
 @RequiredArgsConstructor
@@ -25,14 +23,14 @@ public class WorkspaceController {
 
     @PostMapping
     public ResponseEntity<@NonNull WorkspaceDto> create(@AuthenticationPrincipal Jwt jwt) {
-        var ws = workspaceService.getOrCreate(getSubject(jwt));
+        var ws = workspaceService.getOrCreate(Util.subject(jwt));
 
         return ResponseEntity.ok(ws);
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<@NonNull WorkspaceDto> get(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
-        var ws = workspaceService.findOwnedDto(id, getSubject(jwt));
+        var ws = workspaceService.findOwnedDto(id, Util.subject(jwt));
 
         return ResponseEntity.ok(ws);
     }
@@ -42,13 +40,10 @@ public class WorkspaceController {
     public void work(@PathVariable("id") Long id,
                      @Valid @RequestBody DownloadRequest request,
                      @AuthenticationPrincipal Jwt jwt) {
-        var ws = workspaceService.startWork(id, getSubject(jwt));
+        var ws = workspaceService.startWork(id, Util.subject(jwt));
 
         orchestrator.processUrls(ws, request.urls());
     }
 
-    private static String getSubject(Jwt jwt) {
-        return Objects.requireNonNull(jwt.getSubject());
-    }
 
 }

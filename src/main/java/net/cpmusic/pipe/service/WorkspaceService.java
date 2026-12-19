@@ -20,19 +20,17 @@ public class WorkspaceService {
 
     private final WorkspaceRepository workspaceRepository;
 
-    public WorkspaceDto getOrCreate(@NonNull String subject) {
-        var owner = UUID.fromString(subject);
-
-        var workspace = workspaceRepository.findFirstByOwner(owner)
+    public WorkspaceDto getOrCreate(@NonNull UUID subject) {
+        var workspace = workspaceRepository.findFirstByOwner(subject)
                 .orElseGet(() -> workspaceRepository.save(
-                        Workspace.builder().owner(owner).build()
+                        Workspace.builder().owner(subject).build()
                 ));
 
         return Mapping.toWorkspaceDto(workspace);
     }
 
     @Transactional
-    public Workspace startWork(Long id, String subject) {
+    public Workspace startWork(Long id, UUID subject) {
         var ws = findOwned(id, subject);
 
         if (workspaceRepository.switchStatus(id, WorkspaceStatus.IDLE, WorkspaceStatus.BUSY) == 0) {
@@ -43,14 +41,12 @@ public class WorkspaceService {
         return ws;
     }
 
-    public WorkspaceDto findOwnedDto(@NonNull Long id, @NonNull String subject) {
+    public WorkspaceDto findOwnedDto(@NonNull Long id, @NonNull UUID subject) {
         return Mapping.toWorkspaceDto(findOwned(id, subject));
     }
 
-    public Workspace findOwned(@NonNull Long id, @NonNull String subject) {
-        var owner = UUID.fromString(subject);
-
-        return workspaceRepository.findByIdAndOwner(id, owner)
+    public Workspace findOwned(@NonNull Long id, @NonNull UUID subject) {
+        return workspaceRepository.findByIdAndOwner(id, subject)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "workspace with id `%s` not found".formatted(id)));
     }
