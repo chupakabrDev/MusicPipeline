@@ -43,9 +43,24 @@ public class DownloadLinkDataService {
                 .orElseThrow(() -> notFound(id));
         var entity = downloadLinkDataRepository.findForUpdateById(id)
                 .orElseThrow(() -> notFound(id));
+
+        return removeWithItems(entity, workspaceId);
+    }
+
+    @Transactional
+    public void deleteAfterFailure(@NonNull Long id) {
+        var workspaceId = downloadLinkDataRepository.findWorkspaceIdById(id).orElse(null);
+        if (workspaceId == null)
+            return;
+
+        downloadLinkDataRepository.findForUpdateById(id)
+                .ifPresent(entity -> removeWithItems(entity, workspaceId));
+    }
+
+    private LinkDataDto removeWithItems(DownloadLinkData entity, Long workspaceId) {
         var dto = Mapping.toLinkDataDto(entity);
 
-        var itemIds = downloadedItemRepository.findIdsByLinkDataId(id);
+        var itemIds = downloadedItemRepository.findIdsByLinkDataId(entity.getId());
         downloadedItemRepository.deleteAllByIdInBatch(itemIds);
         downloadLinkDataRepository.delete(entity);
 

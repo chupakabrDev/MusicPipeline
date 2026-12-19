@@ -1,15 +1,16 @@
 package net.cpmusic.pipe.pipeline;
 
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.cpmusic.pipe.downloader.IDownloader;
 import net.cpmusic.pipe.entity.Workspace;
 import net.cpmusic.pipe.resolver.IResolver;
+import net.cpmusic.pipe.service.DownloadLinkDataService;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
+import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -21,6 +22,10 @@ public class PipelineOrchestrator {
     private final IRecognizer recognizer;
     private final PipeFinder<IResolver> resolverFinder;
     private final PipeFinder<IDownloader> downloaderFinder;
+
+    private final DownloadLinkDataService linkDataService;
+
+    private final ExecutorService cleanupExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     public CompletableFuture<Set<IDownloader.Downloaded>> processUrls(Workspace workspace, Set<String> urls) {
         var futures = urls.stream()
@@ -64,9 +69,11 @@ public class PipelineOrchestrator {
         return CompletableFuture.completedFuture(resolved)
                 .thenCompose(res -> downloaderFinder.get(res.prev().type()).download(res))
                 .thenApply(Optional::of)
-                .exceptionally(ex -> {
-                    log.info("Download failed for {}", resolved.link(), unwrap(ex));
-                    return Optional.empty();
+                .exceptionallyCompose(ex -> {
+                    var cause = unwrap(ex);
+                    log.info("Download failed for {}", resolved.link(), cause);
+                    return discardLink(resolved.linkId(), cause)
+                            .thenApply(_ -> Optional.empty());
                 });
     }
 
@@ -87,13 +94,27 @@ public class PipelineOrchestrator {
         return CompletableFuture.completedFuture(downloaded)
                 .thenCompose(tagReader::read)
                 .thenApply(Optional::of)
-                .exceptionally(ex -> {
-                    log.info("Read tags failed for {}", downloaded.downloadedId(), unwrap(ex));
-                    return Optional.empty();
+                .exceptionallyCompose(ex -> {
+                    var cause = unwrap(ex);
+                    log.info("Read tags failed for {}", downloaded.downloadedId(), cause);
+                    return discardLink(downloaded.prev().linkId(), cause)
+                            .thenApply(_ -> Optional.empty());
                 });
     }
 
     // ---------- Helpers ----------
+
+    private CompletableFuture<Void> discardLink(Long linkId, Throwable cause) {
+        if (cause instanceof CancellationException)
+            return CompletableFuture.completedFuture(null);
+
+        return CompletableFuture
+                .runAsync(() -> linkDataService.deleteAfterFailure(linkId), cleanupExecutor)
+                .exceptionally(e -> {
+                    log.warn("Failed to remove link data {} after error", linkId, unwrap(e));
+                    return null;
+                });
+    }
 
     private void logOutcome(String url, Set<IDownloader.Downloaded> items, Throwable ex) {
         if (ex != null) {
@@ -106,4 +127,10 @@ public class PipelineOrchestrator {
     private static Throwable unwrap(Throwable ex) {
         return (ex instanceof CompletionException && ex.getCause() != null) ? ex.getCause() : ex;
     }
+
+    @PreDestroy
+    void shutdown() {
+        cleanupExecutor.shutdown();
+    }
+
 }

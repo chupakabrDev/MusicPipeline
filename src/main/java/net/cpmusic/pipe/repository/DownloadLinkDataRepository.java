@@ -30,4 +30,7 @@ public interface DownloadLinkDataRepository extends JpaRepository<@NonNull Downl
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<DownloadLinkData> findForUpdateById(Long id);
+
+    @Query("select l.source.workspace.id from DownloadLinkData l where l.id = :id")
+    Optional<Long> findWorkspaceIdById(Long id);
 }
