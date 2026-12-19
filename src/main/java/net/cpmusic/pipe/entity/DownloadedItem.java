@@ -12,19 +12,27 @@ import java.util.Objects;
 @Getter
 @Setter
 @Entity
-@Table(name = "downloaded_item", indexes = @Index(
-        name = "idx_downloaded_item_link_data_id",
-        columnList = "download_link_data_id")
-)
+@Table(name = "downloaded_item")
 public class DownloadedItem {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id", nullable = false)
     private Long id;
 
-    @JoinColumn(name = "download_link_data_id", nullable = false)
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @MapsId
+    @JoinColumn(name = "id")
     private DownloadLinkData downloadLinkData;
+
+    @OneToOne(mappedBy = "item", cascade = CascadeType.ALL, orphanRemoval = true)
+    private ItemMeta meta;
+
+    public void setMeta(ItemMeta meta) {
+        if (meta == null) {
+            if (this.meta != null) this.meta.setItem(null);
+        } else {
+            meta.setItem(this);
+        }
+        this.meta = meta;
+    }
 
     @Override
     public final boolean equals(Object o) {

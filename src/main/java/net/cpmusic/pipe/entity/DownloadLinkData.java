@@ -10,9 +10,9 @@ import java.util.Objects;
 @Getter
 @Setter
 @Entity
-@Table(name = "download_link_data")
 @NoArgsConstructor
 @AllArgsConstructor
+@Table(name = "download_link_data")
 public class DownloadLinkData {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
