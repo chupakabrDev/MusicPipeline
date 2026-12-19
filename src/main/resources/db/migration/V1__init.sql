@@ -40,15 +40,24 @@ CREATE TABLE downloaded_item
 
 CREATE TABLE item_meta
 (
-    id           BIGINT NOT NULL,
-    cut_from     INTEGER,
-    cut_to       INTEGER,
-    title        VARCHAR(255),
-    artist       VARCHAR(255),
-    album        VARCHAR(255),
-    track_number INTEGER,
-    genre        VARCHAR(255),
-    year         INTEGER,
+    id                    BIGINT NOT NULL,
+    cut_from              INTEGER,
+    cut_to                INTEGER,
+
+    original_title        VARCHAR(255),
+    original_artist       VARCHAR(255),
+    original_album        VARCHAR(255),
+    original_track_number INTEGER,
+    original_genre        VARCHAR(255),
+    original_year         INTEGER,
+
+    user_title            VARCHAR(255),
+    user_artist           VARCHAR(255),
+    user_album            VARCHAR(255),
+    user_track_number     INTEGER,
+    user_genre            VARCHAR(255),
+    user_year             INTEGER,
+
     CONSTRAINT pk_item_meta PRIMARY KEY (id),
     CONSTRAINT fk_item_meta_item FOREIGN KEY (id)
         REFERENCES downloaded_item (id) ON DELETE CASCADE
