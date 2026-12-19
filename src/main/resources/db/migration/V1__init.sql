@@ -28,6 +28,8 @@ CREATE TABLE download_link_data
     CONSTRAINT fk_download_link_data_source FOREIGN KEY (source_id) REFERENCES source (id)
 );
 
+CREATE INDEX idx_download_link_data_source_id ON download_link_data (source_id);
+
 CREATE TABLE downloaded_item
 (
     id BIGINT NOT NULL,

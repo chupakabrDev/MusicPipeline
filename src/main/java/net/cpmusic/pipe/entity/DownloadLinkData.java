@@ -12,7 +12,10 @@ import java.util.Objects;
 @Entity
 @NoArgsConstructor
 @AllArgsConstructor
-@Table(name = "download_link_data")
+@Table(
+        name = "download_link_data",
+        indexes = @Index(name = "idx_download_link_data_source_id", columnList = "source_id")
+)
 public class DownloadLinkData {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
