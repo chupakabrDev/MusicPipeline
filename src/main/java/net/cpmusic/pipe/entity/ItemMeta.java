@@ -1,7 +1,9 @@
 package net.cpmusic.pipe.entity;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
@@ -103,6 +105,8 @@ public class ItemMeta {
     @Getter
     @Setter
     @Embeddable
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class TrackMeta {
         @Column(name = "title")
         private String title;

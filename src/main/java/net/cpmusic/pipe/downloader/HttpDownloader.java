@@ -109,9 +109,9 @@ public class HttpDownloader implements IDownloader {
 
     private Downloaded persist(Path tmp, IResolver.Resolved resolved) {
         var item = createItem(resolved.linkId());
-        moveFile(tmp, item);
+        var path = moveFile(tmp, item);
 
-        return new Downloaded(resolved, item.getId());
+        return new Downloaded(resolved, item.getId(), path);
     }
 
     private DownloadedItem createItem(Long linkId) {
@@ -125,10 +125,10 @@ public class HttpDownloader implements IDownloader {
         });
     }
 
-    private void moveFile(Path tmp, DownloadedItem item) {
+    private Path moveFile(Path tmp, DownloadedItem item) {
         var target = tmp.resolveSibling(String.valueOf(item.getId()));
         try {
-            Files.move(tmp, target);
+            return Files.move(tmp, target);
         } catch (IOException e) {
             itemRepository.deleteById(item.getId());
             throw new UncheckedIOException(e);

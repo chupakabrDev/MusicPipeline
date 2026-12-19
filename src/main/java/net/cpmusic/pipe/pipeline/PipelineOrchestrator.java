@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PipelineOrchestrator {
 
+    private final TagReader tagReader;
     private final IRecognizer recognizer;
     private final PipeFinder<IResolver> resolverFinder;
     private final PipeFinder<IDownloader> downloaderFinder;
@@ -37,6 +38,7 @@ public class PipelineOrchestrator {
                 .thenCompose(_ -> recognizer.recognize(workspace, url))
                 .thenCompose(this::resolve)
                 .thenCompose(this::downloadAll)
+                .thenCompose(this::readTagsAll)
                 .whenComplete((items, ex) -> logOutcome(url, items, ex));
     }
 
@@ -49,7 +51,7 @@ public class PipelineOrchestrator {
     private CompletableFuture<Set<IDownloader.Downloaded>> downloadAll(Collection<? extends IResolver.Resolved> resolved) {
         var futures = resolved.stream()
                 .map(this::downloadSafely)
-                .collect(Collectors.toCollection(LinkedList::new));
+                .collect(Collectors.toCollection(LinkedHashSet::new));
 
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
                 .thenApply(_ -> futures.stream()
@@ -63,7 +65,30 @@ public class PipelineOrchestrator {
                 .thenCompose(res -> downloaderFinder.get(res.prev().type()).download(res))
                 .thenApply(Optional::of)
                 .exceptionally(ex -> {
-                    log.warn("Download failed for {}", resolved.link(), unwrap(ex));
+                    log.info("Download failed for {}", resolved.link(), unwrap(ex));
+                    return Optional.empty();
+                });
+    }
+
+    private CompletableFuture<Set<IDownloader.Downloaded>> readTagsAll(Collection<? extends IDownloader.Downloaded> downloaded) {
+        var futures = downloaded.stream()
+                .map(this::readTagsSafely)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
+                .thenApply(_ -> futures.stream()
+                        .map(CompletableFuture::join)
+                        .flatMap(Optional::stream)
+                        .collect(Collectors.toCollection(LinkedHashSet::new))
+                );
+    }
+
+    private CompletableFuture<Optional<IDownloader.Downloaded>> readTagsSafely(IDownloader.Downloaded downloaded) {
+        return CompletableFuture.completedFuture(downloaded)
+                .thenCompose(tagReader::read)
+                .thenApply(Optional::of)
+                .exceptionally(ex -> {
+                    log.info("Read tags failed for {}", downloaded.downloadedId(), unwrap(ex));
                     return Optional.empty();
                 });
     }
