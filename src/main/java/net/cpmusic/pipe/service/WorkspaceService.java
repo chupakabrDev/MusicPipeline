@@ -79,7 +79,7 @@ public class WorkspaceService {
         var items = itemMetaRepository.findSliceByWorkspaceIdAndOwner(wsId, subject, pageable);
 
         links.forEach(l -> eventHub.send(sub, WorkspaceEventHub.EventType.LINK_READY, Mapping.toLinkDataDto(l)));
-        items.forEach(i -> eventHub.send(sub, WorkspaceEventHub.EventType.LINK_READY,ItemMetaResponseDto.from(i)));
+        items.forEach(i -> eventHub.send(sub, WorkspaceEventHub.EventType.ITEM_READY,ItemMetaResponseDto.from(i)));
 
         boolean pageFull = items.getNumberOfElements() == pageSize; // TODO чекать что все возможные item сохранены
         if (pageFull || workspaceRepository.existsByIdAndStatus(wsId, WorkspaceStatus.READY))
