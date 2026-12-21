@@ -128,6 +128,16 @@ public class WorkspaceService {
         }
     }
 
+    public void onWorkFailed(Long wsId) {
+        if (workspaceRepository.switchStatus(wsId, WorkspaceStatus.BUSY, WorkspaceStatus.CANCELLING) == 0) {
+            log.debug("Work failure for workspace {} ignored: status is not BUSY", wsId);
+            return;
+        }
+        log.info("Workspace {}: nothing was processed, cancelling", wsId);
+        eventHub.completeAll(wsId, WorkspaceEventHub.EventType.CLOSED);
+        cleanup(wsId);
+    }
+
     public void commit(Long wsId, UUID subject) {
         var ws = findOwned(wsId, subject);
         log.info("Commit requested for workspace {} (status: {})", wsId, ws.getStatus());

@@ -10,10 +10,7 @@ import net.cpmusic.pipe.service.DownloadLinkDataService;
 import net.cpmusic.pipe.service.WorkspaceService;
 import org.springframework.stereotype.Service;
 
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
@@ -40,13 +37,7 @@ public class PipelineOrchestrator {
                 .toList();
 
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
-                .whenComplete((_, _) -> {
-                    try {
-                        workspaceService.onWorkFinished(workspace.getId());
-                    } catch (RuntimeException e) {
-                        log.error("Failed to finish work for workspace {}", workspace.getId(), e);
-                    }
-                })
+                .whenComplete((_, _) -> finishWork(workspace.getId(), futures))
                 .thenApply(_ -> futures.stream()
                         .flatMap(f -> f.join().stream())
                         .collect(Collectors.toSet()));
@@ -58,9 +49,22 @@ public class PipelineOrchestrator {
                 .thenCompose(this::resolve)
                 .thenCompose(this::downloadAll)
                 .thenCompose(this::readTagsAll)
-                .whenComplete((items, ex) -> {
-                    logOutcome(url, items, ex);
-                });
+                .whenComplete((items, ex) -> logOutcome(url, items, ex));
+    }
+
+    private void finishWork(Long wsId, List<CompletableFuture<Set<IDownloader.Downloaded>>> futures) {
+        boolean anySucceeded = futures.stream()
+                .anyMatch(f -> !f.isCompletedExceptionally() && !f.join().isEmpty());
+
+        try {
+            if (anySucceeded) {
+                workspaceService.onWorkFinished(wsId);
+            } else {
+                workspaceService.onWorkFailed(wsId);
+            }
+        } catch (RuntimeException e) {
+            log.error("Failed to finish work for workspace {}", wsId, e);
+        }
     }
 
     // ---------- Stages ----------
