@@ -126,7 +126,7 @@ public class HttpDownloader implements IDownloader {
     }
 
     private Path moveFile(Path tmp, DownloadedItem item) {
-        var target = tmp.resolveSibling(String.valueOf(item.getId()));
+        var target = tmp.resolveSibling(String.valueOf(item.getId()) + ".mp3");
         try {
             return Files.move(tmp, target);
         } catch (IOException e) {
