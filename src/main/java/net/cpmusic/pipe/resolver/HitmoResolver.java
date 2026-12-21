@@ -125,6 +125,7 @@ public class HitmoResolver implements IResolver {
                 return limiter.resolveCall(() -> Jsoup.connect(url)
                         .userAgent(cfg.getUserAgent())
                         .headers(cfg.getHeaders())
+                        .proxy(cfg.getProxyHost(), cfg.getProxyPort())
                         .get());
             } catch (HttpStatusException e) {
                 if (e.getStatusCode() == 429 && attempt < 3) {

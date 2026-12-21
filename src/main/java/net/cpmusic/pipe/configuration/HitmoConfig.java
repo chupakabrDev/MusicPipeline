@@ -40,4 +40,11 @@ public class HitmoConfig {
     @DurationMin(millis = 100)
     private Duration period;
 
+    @NotNull
+    @NotBlank
+    private String proxyHost;
+
+    @Positive
+    private int proxyPort;
+
 }
