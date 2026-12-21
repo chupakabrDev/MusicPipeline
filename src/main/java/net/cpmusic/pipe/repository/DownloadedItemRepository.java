@@ -10,7 +10,6 @@ import java.util.Collection;
 import java.util.List;
 
 public interface DownloadedItemRepository extends JpaRepository<@NonNull DownloadedItem, @NonNull Long> {
-    List<DownloadedItem> findByDownloadLinkData_Id(Long id);
 
     @Query("select i.id from DownloadedItem i where i.downloadLinkData.id = :linkDataId")
     List<Long> findIdsByLinkDataId(@Param("linkDataId") Long linkDataId);

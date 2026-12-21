@@ -45,6 +45,4 @@ public interface DownloadLinkDataRepository extends JpaRepository<@NonNull Downl
     """)
     List<Long> findIdsForUpdateByWorkspaceId(Long workspaceId);
 
-    boolean existsBySource_Workspace_IdAndSource_Workspace_Owner(Long workspaceId, UUID owner);
-
 }
