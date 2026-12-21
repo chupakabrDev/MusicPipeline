@@ -45,4 +45,6 @@ public interface DownloadLinkDataRepository extends JpaRepository<@NonNull Downl
     """)
     List<Long> findIdsForUpdateByWorkspaceId(Long workspaceId);
 
+    long countBySource_Workspace_IdAndIdLessThan(Long wsId, Long id);
+
 }

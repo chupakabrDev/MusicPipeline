@@ -76,12 +76,13 @@ public class WorkspaceService {
 
         var links = downloadLinkDataRepository
                 .findSliceBySource_Workspace_IdAndSource_Workspace_Owner(wsId, subject, pageable);
-        var items = itemMetaRepository.findSliceByWorkspaceIdAndOwner(wsId, subject, pageable);
+        var ids = links.stream().map(DownloadLinkData::getId).toList();
+        var items = itemMetaRepository.findAllByIdInAndOwner(ids, subject);
 
         links.forEach(l -> eventHub.send(sub, WorkspaceEventHub.EventType.LINK_READY, Mapping.toLinkDataDto(l)));
-        items.forEach(i -> eventHub.send(sub, WorkspaceEventHub.EventType.ITEM_READY,ItemMetaResponseDto.from(i)));
+        items.forEach(i -> eventHub.send(sub, WorkspaceEventHub.EventType.ITEM_READY, ItemMetaResponseDto.from(i)));
 
-        boolean pageFull = items.getNumberOfElements() == pageSize; // TODO чекать что все возможные item сохранены
+        boolean pageFull = items.size() == pageSize; // TODO чекать что все возможные item сохранены
         if (pageFull || workspaceRepository.existsByIdAndStatus(wsId, WorkspaceStatus.READY))
             eventHub.complete(sub, WorkspaceEventHub.EventType.PAGE_DONE);
 
@@ -89,11 +90,13 @@ public class WorkspaceService {
     }
 
     public void onItemProcessed(Long wsId, ItemMeta item) {
-        eventHub.publish(wsId, item.getId(), WorkspaceEventHub.EventType.ITEM_READY, ItemMetaResponseDto.from(item));
+        eventHub.publish(wsId, position(wsId, item.getId()),
+                WorkspaceEventHub.EventType.ITEM_READY, ItemMetaResponseDto.from(item));
     }
 
     public void onLinkProcessed(Long wsId, DownloadLinkData link) {
-        eventHub.publish(wsId, link.getId(), WorkspaceEventHub.EventType.LINK_READY, Mapping.toLinkDataDto(link));
+        eventHub.publish(wsId, position(wsId, link.getId()),
+                WorkspaceEventHub.EventType.LINK_READY, Mapping.toLinkDataDto(link));
     }
 
     public void onWorkFinished(Long wsId) {
@@ -150,6 +153,10 @@ public class WorkspaceService {
             sourceRepository.deleteAllByWorkspaceId(wsId);        // потом source
             workspaceRepository.setStatusById(wsId, WorkspaceStatus.IDLE);
         });
+    }
+
+    private long position(Long wsId, Long id) {
+        return downloadLinkDataRepository.countBySource_Workspace_IdAndIdLessThan(wsId, id);
     }
 
     private Workspace createOrLoadExisting(UUID owner) {

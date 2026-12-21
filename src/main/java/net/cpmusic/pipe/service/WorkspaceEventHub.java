@@ -70,9 +70,9 @@ public class WorkspaceEventHub {
         );
     }
 
-    void publish(Long wsId, Long itemId, EventType type, Object dto) {
+    void publish(Long wsId, Long pos, EventType type, Object dto) {
         subs.getOrDefault(wsId, Set.of()).stream()
-                .filter(s -> s.contains(itemId))
+                .filter(s -> s.contains(pos))
                 .forEach(s -> send(s, type, dto));
     }
 
