@@ -79,6 +79,7 @@ public class WorkspaceEventHub {
 
     void complete(Sub sub, EventType type) {
         send(sub, type);
+        remove(sub);
         sub.emitter().complete();
     }
 
