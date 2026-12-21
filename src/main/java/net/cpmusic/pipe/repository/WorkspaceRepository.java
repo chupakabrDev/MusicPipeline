@@ -6,6 +6,7 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,7 @@ public interface WorkspaceRepository extends JpaRepository<@NonNull Workspace, @
 
     Optional<Workspace> findByIdAndOwner(Long id, UUID owner);
 
+    @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
     update Workspace w set w.status = :to
