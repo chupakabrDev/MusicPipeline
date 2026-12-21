@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.cpmusic.pipe.downloader.IDownloader;
 import net.cpmusic.pipe.entity.Workspace;
+import net.cpmusic.pipe.excepetion.PipeException;
 import net.cpmusic.pipe.resolver.IResolver;
 import net.cpmusic.pipe.service.DownloadLinkDataService;
 import net.cpmusic.pipe.service.WorkspaceService;
@@ -145,7 +146,9 @@ public class PipelineOrchestrator {
 
     private void logOutcome(String url, Set<IDownloader.Downloaded> items, Throwable ex) {
         if (ex != null) {
-            log.error("Pipeline failed for url {}", url, unwrap(ex));
+            if (ex instanceof CancellationException || ex instanceof PipeException) {
+                log.info("Pipeline failed for url {}: {}", url, unwrap(ex).getMessage());
+            } else log.error("Pipeline failed for url {}", url, unwrap(ex));
         } else {
             log.info("Pipeline finished for url {}: {} item(s) downloaded", url, items.size());
         }
