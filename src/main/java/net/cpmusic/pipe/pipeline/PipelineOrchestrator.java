@@ -146,6 +146,7 @@ public class PipelineOrchestrator {
 
     private void logOutcome(String url, Set<IDownloader.Downloaded> items, Throwable ex) {
         if (ex != null) {
+            ex = unwrap(ex);
             if (ex instanceof CancellationException || ex instanceof PipeException) {
                 log.info("Pipeline failed for url {}: {}", url, unwrap(ex).getMessage());
             } else log.error("Pipeline failed for url {}", url, unwrap(ex));
