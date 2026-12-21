@@ -15,6 +15,8 @@ import net.cpmusic.pipe.entity.ItemMeta;
 @AllArgsConstructor
 public class ItemMetaResponseDto {
 
+    private Long itemId;
+
     private Integer cutFrom;
 
     private Integer cutTo;
@@ -29,6 +31,7 @@ public class ItemMetaResponseDto {
         dto.setCutTo(entity.getCutTo());
         dto.setOriginal(TrackMetaDto.from(entity.getOriginal()));
         dto.setUser(TrackMetaDto.from(entity.getUser()));
+        dto.setItemId(entity.getId());
 
         return dto;
     }
