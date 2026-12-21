@@ -9,6 +9,7 @@ public class PipeApplication {
     // TODO logs, tests
 	public static void main(String[] args) {
 		SpringApplication.run(PipeApplication.class, args);
+		System.setProperty("jsoup.useHttpClient", "false"); // JSOUP на все приложение
 	}
 
 }

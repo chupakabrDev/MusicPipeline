@@ -18,6 +18,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.net.URI;
 import java.time.Duration;
 import java.util.*;
@@ -125,7 +127,8 @@ public class HitmoResolver implements IResolver {
                 return limiter.resolveCall(() -> Jsoup.connect(url)
                         .userAgent(cfg.getUserAgent())
                         .headers(cfg.getHeaders())
-                        .proxy(cfg.getProxyHost(), cfg.getProxyPort())
+                        .proxy(new Proxy(Proxy.Type.SOCKS,
+                                new InetSocketAddress(cfg.getProxyHost(), cfg.getProxyPort())))
                         .get());
             } catch (HttpStatusException e) {
                 if (e.getStatusCode() == 429 && attempt < 3) {
