@@ -1,5 +1,6 @@
 package net.cpmusic.pipe.service;
 
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -58,14 +59,14 @@ public class WorkspaceEventHub {
 
     void send(Sub sub, EventType type, @NonNull Object data) {
         trySend(sub, SseEmitter.event()
-                .name(type.name())
+                .name(type.getName())
                 .data(data)
         );
     }
 
     void send(Sub sub, EventType type) {
         trySend(sub, SseEmitter.event()
-                .name(type.name())
+                .name(type.getName())
         );
     }
 
@@ -108,6 +109,7 @@ public class WorkspaceEventHub {
         });
     }
 
+    @Getter
     @RequiredArgsConstructor
     public enum EventType {
         PAGE_DONE("page-done"),
