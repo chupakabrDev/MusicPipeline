@@ -1,4 +1,4 @@
-package net.cpmusic.pipe.excpetion;
+package net.cpmusic.pipe.excepetion;
 
 public class PipeException extends RuntimeException {
 

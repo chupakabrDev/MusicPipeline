@@ -5,7 +5,7 @@ import jakarta.annotation.PreDestroy;
 import net.cpmusic.pipe.configuration.DownloadConfig;
 import net.cpmusic.pipe.entity.DownloadedItem;
 import net.cpmusic.pipe.entity.SourceType;
-import net.cpmusic.pipe.excpetion.PipeException;
+import net.cpmusic.pipe.excepetion.PipeException;
 import net.cpmusic.pipe.pipeline.NetworkDispatcher;
 import net.cpmusic.pipe.repository.DownloadLinkDataRepository;
 import net.cpmusic.pipe.repository.DownloadedItemRepository;

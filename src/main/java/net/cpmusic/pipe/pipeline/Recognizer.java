@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import net.cpmusic.pipe.entity.Source;
 import net.cpmusic.pipe.entity.SourceType;
 import net.cpmusic.pipe.entity.Workspace;
-import net.cpmusic.pipe.excpetion.PipeException;
+import net.cpmusic.pipe.excepetion.PipeException;
 import net.cpmusic.pipe.repository.SourceRepository;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;

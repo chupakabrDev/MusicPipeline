@@ -3,7 +3,7 @@ package net.cpmusic.pipe.pipeline;
 import lombok.RequiredArgsConstructor;
 import net.cpmusic.pipe.downloader.IDownloader;
 import net.cpmusic.pipe.entity.ItemMeta;
-import net.cpmusic.pipe.excpetion.PipeException;
+import net.cpmusic.pipe.excepetion.PipeException;
 import net.cpmusic.pipe.repository.DownloadLinkDataRepository;
 import net.cpmusic.pipe.repository.DownloadedItemRepository;
 import net.cpmusic.pipe.repository.ItemMetaRepository;
