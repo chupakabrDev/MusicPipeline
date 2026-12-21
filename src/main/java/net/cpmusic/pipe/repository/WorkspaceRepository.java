@@ -31,7 +31,7 @@ public interface WorkspaceRepository extends JpaRepository<@NonNull Workspace, @
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
     update Workspace w set w.status = :status
-    where w.id = :id
+    where w.id = :wsId
     """)
     void setStatusById(Long wsId, WorkspaceStatus status);
 }
