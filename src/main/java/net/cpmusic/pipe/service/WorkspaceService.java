@@ -97,9 +97,16 @@ public class WorkspaceService {
         items.forEach(i -> eventHub.send(sub, WorkspaceEventHub.EventType.ITEM_READY, ItemMetaResponseDto.from(i)));
 
         boolean pageFull = items.size() == pageSize; // TODO чекать что все возможные item сохранены
-        if (pageFull || workspaceRepository.existsByIdAndStatus(wsId, WorkspaceStatus.READY)) {
-            log.debug("Completing page {} for workspace {} (pageFull={})", page, wsId, pageFull);
+        boolean working = workspaceRepository.existsByIdAndStatus(wsId, WorkspaceStatus.BUSY);
+
+        if (pageFull
+                || (!working && workspaceRepository.existsByIdAndStatus(wsId, WorkspaceStatus.READY))) {
             eventHub.complete(sub, WorkspaceEventHub.EventType.PAGE_DONE);
+            log.debug("Completing page {} for workspace {} (pageFull={})", page, wsId, pageFull);
+        } else if (!working) {
+            eventHub.complete(sub, WorkspaceEventHub.EventType.CLOSED);
+            log.debug("Closing SSE stream for page {} of workspace {}: no data being produced for subscribers",
+                    page, wsId);
         } else {
             log.debug("Page {} for workspace {} is not complete, subscription stays open", page, wsId);
         }
@@ -134,8 +141,8 @@ public class WorkspaceService {
             return;
         }
         log.info("Workspace {}: nothing was processed, cancelling", wsId);
-        eventHub.completeAll(wsId, WorkspaceEventHub.EventType.CLOSED);
         cleanup(wsId);
+        eventHub.completeAll(wsId, WorkspaceEventHub.EventType.CLOSED);
     }
 
     public void commit(Long wsId, UUID subject) {
@@ -166,11 +173,11 @@ public class WorkspaceService {
         log.info("Workspace {} moved to COMMITTING (READY -> COMMITTING)", wsId);
         try {
             // если что-то кинет ошибку и действие не дойдет до setStatus(IDLE), то commiting зависнет
+            cleanup(wsId);
             eventHub.completeAll(wsId, WorkspaceEventHub.EventType.CLOSED);
             // TODO
             //  send metadata to storage service
             //  move files to persist
-            cleanup(wsId);
             log.info("Workspace {} committed", wsId);
         } catch (RuntimeException e) {
             log.error("Commit failed for workspace {}, status may be stuck in COMMITTING", wsId, e);
@@ -186,8 +193,8 @@ public class WorkspaceService {
                 || workspaceRepository.switchStatus(wsId, WorkspaceStatus.READY, WorkspaceStatus.CANCELLING) == 1
         ) {
             log.info("Workspace {} moved to CANCELLING, closing subscribers and cleaning up", wsId);
-            eventHub.completeAll(wsId, WorkspaceEventHub.EventType.CLOSED);
             cleanup(wsId);
+            eventHub.completeAll(wsId, WorkspaceEventHub.EventType.CLOSED);
             log.info("Workspace {} cancelled", wsId);
 
             return;
