@@ -33,6 +33,8 @@ public class PipelineOrchestrator {
     private final ExecutorService cleanupExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     public CompletableFuture<Set<IDownloader.Downloaded>> processUrls(Workspace workspace, Set<String> urls) {
+        log.info("Pipeline started for workspace {}: {} url(s)", workspace.getId(), urls.size());
+
         var futures = urls.stream()
                 .map(url -> processUrl(workspace, url))
                 .toList();
@@ -113,11 +115,18 @@ public class PipelineOrchestrator {
     // ---------- Helpers ----------
 
     private CompletableFuture<Void> discardLink(Long linkId, Throwable cause) {
-        if (cause instanceof CancellationException)
+        if (cause instanceof CancellationException) {
+            log.debug("Link {} not discarded: pipeline was cancelled", linkId);
             return CompletableFuture.completedFuture(null);
+        }
+
+        log.debug("Discarding link {} due to {}", linkId, cause.getClass().getSimpleName());
 
         return CompletableFuture
-                .runAsync(() -> linkDataService.delete(linkId), cleanupExecutor)
+                .runAsync(() -> {
+                    linkDataService.delete(linkId);
+                    log.debug("Link {} removed", linkId);
+                }, cleanupExecutor)
                 .exceptionally(e -> {
                     log.warn("Failed to remove link data {} after error", linkId, unwrap(e));
                     return null;
