@@ -36,7 +36,7 @@ public class Recognizer implements IRecognizer {
 
             sourceRepository.save(source);
 
-            return new Recognized(source.getId(), workspace.getOwner(), uri, type, url);
+            return new Recognized(source.getId(), workspace.getId(), workspace.getOwner(), uri, type, url);
         });
     }
 

@@ -15,12 +15,13 @@ import java.util.List;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-class DownloadedFileCleanupListener {
+class LinkDeletionCleanupListener {
     private final DownloadConfig cfg;
+    private final WorkspaceEventHub eventHub;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void on(DownloadedFilesToDelete event) {
-        for (var id : event.ids()) {
+    public void on(LinkDownloadedFilesRemovalEvent event) {
+        for (var id : event.linkIds()) {
             try {
                 var path = Path.of(cfg.getDownloadDir())
                         .resolve(event.workspace.toString())
@@ -33,7 +34,16 @@ class DownloadedFileCleanupListener {
         }
     }
 
-    public record DownloadedFilesToDelete(Long workspace, List<Long> ids) {
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onLinkDelete(LinkDeletedEvent event) {
+        eventHub.publish(event.workspaceId(), event.linkId(),
+                WorkspaceEventHub.EventType.ITEM_DELETE, event.linkId());
+    }
+
+    public record LinkDownloadedFilesRemovalEvent(Long workspace, List<Long> linkIds) {
+    }
+
+    public record LinkDeletedEvent(Long workspaceId, Long linkId) {
     }
 
 }

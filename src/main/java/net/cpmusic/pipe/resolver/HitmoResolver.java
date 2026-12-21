@@ -9,6 +9,7 @@ import net.cpmusic.pipe.pipeline.IRecognizer;
 import net.cpmusic.pipe.repository.DownloadLinkDataRepository;
 import net.cpmusic.pipe.repository.SourceRepository;
 import net.cpmusic.pipe.repository.WorkspaceLinkCheckRepository;
+import net.cpmusic.pipe.service.WorkspaceService;
 import org.jsoup.HttpStatusException;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -20,10 +21,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Semaphore;
+import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
 @Component
@@ -32,6 +30,7 @@ public class HitmoResolver implements IResolver {
 
     private final HitmoConfig cfg;
     private final HitmoLimiter limiter;
+    private final WorkspaceService workspaceService;
     private final TransactionTemplate transactionTemplate;
 
     private final SourceRepository sourceRepository;
@@ -60,7 +59,9 @@ public class HitmoResolver implements IResolver {
         };
 
         return transactionTemplate.execute(_ -> {
-            var source = sourceRepository.getReferenceById(recognized.sourceId());
+            var source = sourceRepository.findById(recognized.sourceId())
+                    .orElseThrow(() -> new CancellationException("source deleted"));
+
             var workspace = source.getWorkspace();
 
             return links.stream()
@@ -71,6 +72,8 @@ public class HitmoResolver implements IResolver {
                                 .downloadLink(link)
                                 .build());
                         workspaceLinkCheckRepository.attach(workspace, link, data);
+                        workspaceService.onLinkProcessed(recognized.wsId(), data);
+
                         return new Resolved(recognized, data.getId(), data.getDownloadLink());
                     })
                     .collect(Collectors.toSet());

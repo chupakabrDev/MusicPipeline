@@ -1,13 +1,13 @@
 package net.cpmusic.pipe.pipeline;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import net.cpmusic.pipe.downloader.IDownloader;
 import net.cpmusic.pipe.entity.ItemMeta;
 import net.cpmusic.pipe.excpetion.PipeException;
 import net.cpmusic.pipe.repository.DownloadLinkDataRepository;
 import net.cpmusic.pipe.repository.DownloadedItemRepository;
 import net.cpmusic.pipe.repository.ItemMetaRepository;
+import net.cpmusic.pipe.service.WorkspaceService;
 import org.jaudiotagger.audio.AudioFileIO;
 import org.jaudiotagger.audio.exceptions.CannotReadException;
 import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
@@ -27,17 +27,18 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class TagReader implements ITagReader {
+
+    private final WorkspaceService workspaceService;
 
     private final ItemMetaRepository itemMetaRepository;
     private final DownloadedItemRepository downloadedItemRepository;
     private final DownloadLinkDataRepository downloadLinkDataRepository;
 
     private final ExecutorService readExecutor = Executors.newVirtualThreadPerTaskExecutor();
-    private final ExecutorService persistExecutor = Executors.newFixedThreadPool(8);
+    private final ExecutorService persistExecutor = Executors.newFixedThreadPool(4);
 
     private final TransactionTemplate transactionTemplate;
 
@@ -74,7 +75,7 @@ public class TagReader implements ITagReader {
     private void saveMeta(IDownloader.Downloaded downloaded, ItemMeta.TrackMeta trackMeta) {
         var id = downloaded.downloadedId();
 
-        transactionTemplate.executeWithoutResult(_ -> {
+        var entity = transactionTemplate.execute(_ -> {
             if (downloadLinkDataRepository.findForShareById(id).isEmpty())
                 throw new CancellationException("link deleted");
 
@@ -82,8 +83,9 @@ public class TagReader implements ITagReader {
             item.setItem(downloadedItemRepository.getReferenceById(id));
             item.setOriginal(trackMeta);
 
-            itemMetaRepository.save(item);
+            return itemMetaRepository.save(item);
         });
+        workspaceService.onItemProcessed(downloaded.prev().prev().wsId(), entity);
     }
 
     private static String field(Tag tag, FieldKey key) {

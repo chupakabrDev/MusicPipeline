@@ -13,6 +13,6 @@ public interface IRecognizer {
     @NonNull
     CompletableFuture<@NonNull Recognized> recognize(@NonNull Workspace workspace, @NonNull String url);
 
-    record Recognized(Long sourceId, UUID ownerId, URI uri, SourceType type, String url) {}
+    record Recognized(Long sourceId, Long wsId, UUID ownerId, URI uri, SourceType type, String url) {}
 
 }

@@ -6,7 +6,6 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -21,7 +20,16 @@ public interface WorkspaceRepository extends JpaRepository<@NonNull Workspace, @
     update Workspace w set w.status = :to
     where w.id = :id and w.status = :from
     """)
-    int switchStatus(@Param("id") Long id,
-                     @Param("from") WorkspaceStatus idle,
-                     @Param("to") WorkspaceStatus busy);
+    int switchStatus(Long id,
+                     WorkspaceStatus idle,
+                     WorkspaceStatus busy);
+
+    boolean existsByIdAndStatus(Long wsId, WorkspaceStatus workspaceStatus);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+    update Workspace w set w.status = :status
+    where w.id = :id
+    """)
+    void setStatusById(Long wsId, WorkspaceStatus status);
 }

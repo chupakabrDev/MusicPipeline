@@ -48,13 +48,31 @@ public class DownloadLinkDataService {
     }
 
     @Transactional
-    public void deleteAfterFailure(@NonNull Long id) {
+    public void delete(@NonNull Long id) {
         var workspaceId = downloadLinkDataRepository.findWorkspaceIdById(id).orElse(null);
         if (workspaceId == null)
             return;
 
         downloadLinkDataRepository.findForUpdateById(id)
                 .ifPresent(entity -> removeWithItems(entity, workspaceId));
+    }
+
+    @Transactional
+    public int deleteAll(Long workspaceId) {
+        var linkIds = downloadLinkDataRepository.findIdsForUpdateByWorkspaceId(workspaceId);
+        if (linkIds.isEmpty())
+            return 0;
+
+        var itemIds = downloadedItemRepository.findIdsByLinkDataIdIn(linkIds);
+        if (!itemIds.isEmpty())
+            downloadedItemRepository.deleteAllByIdInBatch(itemIds);
+
+        downloadLinkDataRepository.deleteAllByIdInBatch(linkIds);
+
+        if (!itemIds.isEmpty())
+            publisher.publishEvent(new LinkDeletionCleanupListener.LinkDownloadedFilesRemovalEvent(workspaceId, itemIds));
+
+        return linkIds.size();
     }
 
     private LinkDataDto removeWithItems(DownloadLinkData entity, Long workspaceId) {
@@ -64,8 +82,9 @@ public class DownloadLinkDataService {
         downloadedItemRepository.deleteAllByIdInBatch(itemIds);
         downloadLinkDataRepository.delete(entity);
 
+        publisher.publishEvent(new LinkDeletionCleanupListener.LinkDeletedEvent(workspaceId, entity.getId()));
         if (!itemIds.isEmpty())
-            publisher.publishEvent(new DownloadedFileCleanupListener.DownloadedFilesToDelete(workspaceId, itemIds));
+            publisher.publishEvent(new LinkDeletionCleanupListener.LinkDownloadedFilesRemovalEvent(workspaceId, itemIds));
 
         return dto;
     }

@@ -7,9 +7,13 @@ import net.cpmusic.pipe.downloader.IDownloader;
 import net.cpmusic.pipe.entity.Workspace;
 import net.cpmusic.pipe.resolver.IResolver;
 import net.cpmusic.pipe.service.DownloadLinkDataService;
+import net.cpmusic.pipe.service.WorkspaceService;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
@@ -23,6 +27,7 @@ public class PipelineOrchestrator {
     private final PipeFinder<IResolver> resolverFinder;
     private final PipeFinder<IDownloader> downloaderFinder;
 
+    private final WorkspaceService workspaceService;
     private final DownloadLinkDataService linkDataService;
 
     private final ExecutorService cleanupExecutor = Executors.newVirtualThreadPerTaskExecutor();
@@ -44,7 +49,10 @@ public class PipelineOrchestrator {
                 .thenCompose(this::resolve)
                 .thenCompose(this::downloadAll)
                 .thenCompose(this::readTagsAll)
-                .whenComplete((items, ex) -> logOutcome(url, items, ex));
+                .whenComplete((items, ex) -> {
+                    logOutcome(url, items, ex);
+                    workspaceService.onWorkFinished(workspace.getId());
+                });
     }
 
     // ---------- Stages ----------
@@ -109,7 +117,7 @@ public class PipelineOrchestrator {
             return CompletableFuture.completedFuture(null);
 
         return CompletableFuture
-                .runAsync(() -> linkDataService.deleteAfterFailure(linkId), cleanupExecutor)
+                .runAsync(() -> linkDataService.delete(linkId), cleanupExecutor)
                 .exceptionally(e -> {
                     log.warn("Failed to remove link data {} after error", linkId, unwrap(e));
                     return null;
