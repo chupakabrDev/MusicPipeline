@@ -40,6 +40,13 @@ public class PipelineOrchestrator {
                 .toList();
 
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
+                .whenComplete((_, _) -> {
+                    try {
+                        workspaceService.onWorkFinished(workspace.getId());
+                    } catch (RuntimeException e) {
+                        log.error("Failed to finish work for workspace {}", workspace.getId(), e);
+                    }
+                })
                 .thenApply(_ -> futures.stream()
                         .flatMap(f -> f.join().stream())
                         .collect(Collectors.toSet()));
@@ -53,7 +60,6 @@ public class PipelineOrchestrator {
                 .thenCompose(this::readTagsAll)
                 .whenComplete((items, ex) -> {
                     logOutcome(url, items, ex);
-                    workspaceService.onWorkFinished(workspace.getId());
                 });
     }
 
