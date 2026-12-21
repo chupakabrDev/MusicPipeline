@@ -16,6 +16,8 @@ FROM amazoncorretto:25-alpine
 VOLUME /tmp
 
 RUN adduser -S spring-user
+RUN mkdir -p /application/download /application/persist \
+    && chown spring-user:nogroup /application/download /application/persist
 USER spring-user
 
 WORKDIR /application
