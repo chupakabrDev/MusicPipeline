@@ -21,8 +21,8 @@ public interface WorkspaceRepository extends JpaRepository<@NonNull Workspace, @
     where w.id = :id and w.status = :from
     """)
     int switchStatus(Long id,
-                     WorkspaceStatus idle,
-                     WorkspaceStatus busy);
+                     WorkspaceStatus from,
+                     WorkspaceStatus to);
 
     boolean existsByIdAndStatus(Long wsId, WorkspaceStatus workspaceStatus);
 
