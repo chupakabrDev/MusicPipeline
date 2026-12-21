@@ -67,6 +67,7 @@ public class WorkspaceEventHub {
     void send(Sub sub, EventType type) {
         trySend(sub, SseEmitter.event()
                 .name(type.getName())
+                .data("{}")
         );
     }
 
