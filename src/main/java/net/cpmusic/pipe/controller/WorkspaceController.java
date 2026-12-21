@@ -2,6 +2,7 @@ package net.cpmusic.pipe.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import net.cpmusic.pipe.dto.DownloadRequest;
 import net.cpmusic.pipe.dto.WorkspaceDto;
 import net.cpmusic.pipe.pipeline.PipelineOrchestrator;
@@ -16,6 +17,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/pipe/workspace")
 @RequiredArgsConstructor
@@ -26,14 +28,20 @@ public class WorkspaceController {
 
     @PostMapping
     public ResponseEntity<@NonNull WorkspaceDto> create(@AuthenticationPrincipal Jwt jwt) {
-        var ws = workspaceService.getOrCreate(Util.subject(jwt));
+        var subject = Util.subject(jwt);
+        log.debug("POST workspace: subject={}", subject);
+
+        var ws = workspaceService.getOrCreate(subject);
 
         return ResponseEntity.ok(ws);
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<@NonNull WorkspaceDto> get(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
-        var ws = workspaceService.findOwnedDto(id, Util.subject(jwt));
+        var subject = Util.subject(jwt);
+        log.debug("GET workspace: id={}, subject={}", id, subject);
+
+        var ws = workspaceService.findOwnedDto(id, subject);
 
         return ResponseEntity.ok(ws);
     }
@@ -44,9 +52,13 @@ public class WorkspaceController {
                      @Valid @RequestBody DownloadRequest request,
                      @AuthenticationPrincipal Jwt jwt
     ) {
-        var ws = workspaceService.startWork(id, Util.subject(jwt));
+        var subject = Util.subject(jwt);
+        log.info("Work requested: workspace={}, urls={}, subject={}", id, request.urls().size(), subject);
+
+        var ws = workspaceService.startWork(id, subject);
 
         orchestrator.processUrls(ws, request.urls());
+        log.debug("Pipeline dispatched asynchronously for workspace {}", id);
     }
 
     @GetMapping(path = "/{id}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -56,8 +68,9 @@ public class WorkspaceController {
             @RequestParam(defaultValue = "5") int pageSize,
             @AuthenticationPrincipal Jwt jwt
     ) {
-
         var subject = Util.subject(jwt);
+        log.debug("SSE events requested: workspace={}, page={}, pageSize={}", id, page, pageSize);
+
         var emitter = workspaceService.subscribe(id, subject, page, pageSize);
 
         return ResponseEntity.ok()
@@ -71,6 +84,7 @@ public class WorkspaceController {
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt
     ) {
+        log.debug("PATCH commit: workspace={}", id);
         workspaceService.commit(id, Util.subject(jwt));
     }
 
@@ -79,7 +93,9 @@ public class WorkspaceController {
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt
     ) {
+        log.debug("PATCH cancel: workspace={}", id);
         workspaceService.cancel(id, Util.subject(jwt));
     }
 
 }
+
