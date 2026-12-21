@@ -17,7 +17,7 @@ public class PipeFinderConfiguration {
     }
 
     @Bean
-    public PipeFinder<IDownloader> downloaerPipeFinder(List<IDownloader> recognizers) {
+    public PipeFinder<IDownloader> downloaderPipeFinder(List<IDownloader> recognizers) {
         return new PipeFinder<>(recognizers, "downloader");
     }
 
