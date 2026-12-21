@@ -148,7 +148,7 @@ public class PipelineOrchestrator {
         if (ex != null) {
             ex = unwrap(ex);
             if (ex instanceof CancellationException || ex instanceof PipeException) {
-                log.info("Pipeline failed for url {}: {}", url, unwrap(ex).getMessage());
+                log.error("Pipeline failed for url {}", url, unwrap(ex));
             } else log.error("Pipeline failed for url {}", url, unwrap(ex));
         } else {
             log.info("Pipeline finished for url {}: {} item(s) downloaded", url, items.size());
