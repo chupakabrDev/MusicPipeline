@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -78,7 +79,7 @@ public class HttpDownloader implements IDownloader {
         Path tmp = null;
         try {
             tmp = createTempFile(resolved);
-            fetchTo(resolved.link(), tmp);
+            fetchTo(resolved.link(), resolved.prev().uri(), tmp);
             return persist(tmp, resolved);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -94,8 +95,17 @@ public class HttpDownloader implements IDownloader {
         return Files.createTempFile(dir, "tmp-", ".part");
     }
 
-    private void fetchTo(String url, Path target) throws IOException {
-        var request = new Request.Builder().url(url).build();
+    private void fetchTo(String url, URI referer, Path target) throws IOException {
+        var builder = new Request.Builder().url(url);
+
+        hitmoCfg.getHeaders().forEach(builder::header);
+
+        var request = builder
+                .header("User-Agent", hitmoCfg.getUserAgent())
+                .header("Referer", referer.toString())
+                .header("Accept", "*/*")
+                .removeHeader("Accept-Encoding")
+                .build();
 
         try (var response = client.newCall(request).execute()) {
             requireAudio(response, url);
