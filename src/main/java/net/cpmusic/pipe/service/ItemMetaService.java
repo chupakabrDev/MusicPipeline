@@ -3,6 +3,7 @@ package net.cpmusic.pipe.service;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import net.cpmusic.pipe.dto.ItemMetaRequestDto;
 import net.cpmusic.pipe.dto.ItemMetaResponseDto;
 import net.cpmusic.pipe.entity.ItemMeta;
@@ -26,6 +27,7 @@ import static java.util.stream.Collectors.toMap;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ItemMetaService {
@@ -41,14 +43,21 @@ public class ItemMetaService {
     @NonNull
     @Transactional(readOnly = true)
     public ItemMetaResponseDto getOne(Long id, UUID owner) {
+        log.debug("Loading meta of item {} for owner {}", id, owner);
         return ItemMetaResponseDto.from(findOwned(id, owner));
     }
 
     @NonNull
     @Transactional(readOnly = true)
     public Page<@NonNull ItemMetaResponseDto> getPage(Long workspaceId, UUID owner, Pageable pageable) {
-        return repository.findAllByWorkspaceIdAndOwner(workspaceId, owner, pageable)
+        log.debug("Loading item meta of workspace {} for owner {}: {}", workspaceId, owner, pageable);
+
+        var page = repository.findAllByWorkspaceIdAndOwner(workspaceId, owner, pageable)
                 .map(ItemMetaResponseDto::from);
+
+        log.debug("Loaded {} of {} item meta(s) for workspace {}",
+                page.getNumberOfElements(), page.getTotalElements(), workspaceId);
+        return page;
     }
 
     // ---------- commands ----------
@@ -56,18 +65,25 @@ public class ItemMetaService {
     @NonNull
     @Transactional
     public ItemMetaResponseDto patchOne(Long id, UUID owner, JsonNode patch) {
+        log.debug("Patch requested for item {} by owner {}", id, owner);
         var meta = findOwned(id, owner);
 
         var errors = applyPatch(meta, patch);
-        if (!errors.isEmpty())
+        if (!errors.isEmpty()) {
+            log.warn("Patch rejected for item {}: {} error(s)", id, errors.size());
+            log.debug("Patch errors for item {}: {}", id, errors);
             throw new ResponseStatusException(BAD_REQUEST, String.join("; ", errors));
+        }
 
+        log.info("Patch applied to item {} by owner {}", id, owner);
         return ItemMetaResponseDto.from(meta);
     }
 
     @NonNull
     @Transactional
     public PatchManyResult patchMany(UUID owner, Map<Long, JsonNode> patches) {
+        log.debug("Bulk patch requested by owner {}: {} item(s)", owner, patches.size());
+
         var metas = repository.findAllByIdInAndOwner(patches.keySet(), owner).stream()
                 .collect(toMap(ItemMeta::getId, identity()));
 
@@ -82,11 +98,17 @@ public class ItemMetaService {
                     ? List.of("not found")
                     : applyPatch(meta, entry.getValue());
 
-            if (errors.isEmpty())
+            if (errors.isEmpty()) {
                 updated.put(id, ItemMetaResponseDto.from(meta));
-            else
+            } else {
+                log.debug("Patch rejected for item {}: {}", id, errors);
                 failed.put(id, errors);
+            }
         }
+
+        if (!failed.isEmpty())
+            log.warn("Bulk patch by owner {}: {} item(s) rejected, ids {}", owner, failed.size(), failed.keySet());
+        log.info("Bulk patch by owner {} finished: updated={}, failed={}", owner, updated.size(), failed.size());
 
         return new PatchManyResult(updated, failed);
     }
@@ -135,6 +157,7 @@ public class ItemMetaService {
         } catch (DatabindException e) {
             return List.of("invalid value: " + e.getOriginalMessage());
         } catch (JacksonException e) {
+            log.debug("Failed to read patch body", e);
             return List.of("invalid patch body");
         }
     }
@@ -154,8 +177,11 @@ public class ItemMetaService {
 
     private ItemMeta findOwned(Long id, UUID owner) {
         return repository.findByIdAndOwner(id, owner)
-                .orElseThrow(() -> new ResponseStatusException(
-                        NOT_FOUND, "meta for item with id `%s` not found".formatted(id)));
+                .orElseThrow(() -> {
+                    log.warn("Meta of item {} not found for owner {}", id, owner);
+                    return new ResponseStatusException(
+                            NOT_FOUND, "meta for item with id `%s` not found".formatted(id));
+                });
     }
 
     public record PatchManyResult(
