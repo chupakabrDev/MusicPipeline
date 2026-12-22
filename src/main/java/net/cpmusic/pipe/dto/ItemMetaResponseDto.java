@@ -1,5 +1,6 @@
 package net.cpmusic.pipe.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -15,6 +16,7 @@ import net.cpmusic.pipe.entity.ItemMeta;
 @AllArgsConstructor
 public class ItemMetaResponseDto {
 
+    @JsonProperty("id")
     private Long itemId;
 
     private Integer cutFrom;
